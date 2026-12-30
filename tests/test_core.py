@@ -23,5 +23,16 @@ class ContextTests(unittest.TestCase):
             Path(tmp, "a.py").write_text("print('x')\n", encoding="utf-8")
             self.assertEqual(pack(tmp, 100)["text"], pack(tmp, 100)["text"])
 
+    def test_repeat_pack_excludes_outputs(self):
+        from context_pack.cli import main
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "keep.py").write_text("print(1)")
+            out, manifest = Path(tmp, "bundle.md"), Path(tmp, "manifest.json")
+            args = ["pack", tmp, "--output", str(out), "--manifest", str(manifest)]
+            main(args)
+            before = out.read_bytes(), manifest.read_bytes()
+            main(args)
+            self.assertEqual(before, (out.read_bytes(), manifest.read_bytes()))
+
 if __name__ == "__main__":
     unittest.main()
