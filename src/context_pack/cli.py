@@ -1,6 +1,7 @@
 import argparse
 import json
 import sys
+from pathlib import Path
 from .core import pack
 
 
@@ -14,13 +15,13 @@ def main(argv=None):
     pack_cmd.add_argument("--output")
     pack_cmd.add_argument("--manifest")
     args = parser.parse_args(argv)
-    result = pack(args.root, args.budget, args.max_file_tokens)
+    result = pack(args.root, args.budget, args.max_file_tokens, (args.output, args.manifest))
     if args.output:
-        open(args.output, "w", encoding="utf-8").write(result["text"])
+        Path(args.output).write_text(result["text"], encoding="utf-8")
     else:
         print(result["text"])
     if args.manifest:
-        open(args.manifest, "w", encoding="utf-8").write(json.dumps(result["manifest"], indent=2) + "\n")
+        Path(args.manifest).write_text(json.dumps(result["manifest"], indent=2) + "\n", encoding="utf-8")
     return 0
 
 if __name__ == "__main__":

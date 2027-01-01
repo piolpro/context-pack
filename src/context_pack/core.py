@@ -14,7 +14,8 @@ def is_probably_binary(data):
     return b"\0" in data[:2048]
 
 
-def iter_files(root):
+def iter_files(root, exclude=()):
+    excluded = {os.path.realpath(p) for p in exclude if p is not None}
     root = os.path.abspath(root)
     for current, dirs, files in os.walk(root):
         dirs[:] = sorted(d for d in dirs if d not in SKIP_DIRS)
@@ -22,6 +23,8 @@ def iter_files(root):
             if any(fnmatch.fnmatch(name, pattern) for pattern in SKIP_PATTERNS):
                 continue
             path = os.path.join(current, name)
+            if os.path.islink(path) or not os.path.isfile(path) or os.path.realpath(path) in excluded:
+                continue
             rel = os.path.relpath(path, root).replace(os.sep, "/")
             if os.path.splitext(name)[1].lower() in TEXT_EXTENSIONS or name in {"Dockerfile", "Makefile"}:
                 yield rel, path
@@ -39,9 +42,9 @@ def score_path(rel):
     return score, rel
 
 
-def select_files(root, budget, max_file_tokens=None):
+def select_files(root, budget, max_file_tokens=None, exclude=()):
     candidates = []
-    for rel, path in iter_files(root):
+    for rel, path in iter_files(root, exclude):
         with open(path, "rb") as handle:
             data = handle.read()
         if is_probably_binary(data):
@@ -63,8 +66,8 @@ def select_files(root, budget, max_file_tokens=None):
     return selected, used
 
 
-def pack(root, budget=12000, max_file_tokens=4000):
-    selected, used = select_files(root, budget, max_file_tokens)
+def pack(root, budget=12000, max_file_tokens=4000, exclude=()):
+    selected, used = select_files(root, budget, max_file_tokens, exclude)
     chunks = []
     for item in selected:
         chunks.append("\n\n## File: {}\n\n```\n{}\n```".format(item["path"], item["text"].rstrip()))
